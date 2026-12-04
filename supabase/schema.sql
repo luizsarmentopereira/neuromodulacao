@@ -27,7 +27,7 @@ as $$
   select exists (select 1 from public.admins where user_id = auth.uid());
 $$;
 revoke all on function public.is_admin() from public;
-grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.is_admin() to authenticated;
 
 -- ---------- Matrículas ----------
 create table if not exists public.matriculas (
@@ -78,7 +78,9 @@ create unique index if not exists matriculas_cpf_turma_uniq on public.matriculas
 create index if not exists matriculas_created_idx on public.matriculas (created_at desc);
 
 create or replace function public.tg_set_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql
+set search_path = public
+as $$
 begin new.updated_at = now(); return new; end $$;
 
 drop trigger if exists matriculas_updated_at on public.matriculas;
@@ -112,7 +114,9 @@ drop policy if exists "admin exclui matriculas" on public.matriculas;
 create policy "admin exclui matriculas" on public.matriculas
   for delete to authenticated using (public.is_admin());
 
+revoke all on public.matriculas from anon;
 grant insert on public.matriculas to anon;
+revoke all on public.admins from anon;
 grant select, insert, update, delete on public.matriculas to authenticated;
 
 -- ---------- Diplomas (Storage, bucket privado) ----------
