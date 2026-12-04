@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer-when-downgrade">
 <title>Formação em Neuromodulação com tDCS</title>
 <meta name="description" content="Formação em Neuromodulação com tDCS — turma de janeiro de 2027: 23·24 e 30·31/01, manhã e tarde. 40h/aula com 10h de prática hands-on. Coordenação técnica: Dra. Ana Carla S. Alexandre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,6 +13,8 @@
 body{margin:0;background:#F2EEE5}
 .paper{background-color:#F2EEE5;background-image:linear-gradient(rgba(11,18,38,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(11,18,38,0.05) 1px,transparent 1px);background-size:40px 40px}
 .lp input::placeholder{color:rgba(242,238,229,0.55)}
+.lp input:-webkit-autofill,.lp input:-webkit-autofill:focus{-webkit-text-fill-color:#F2EEE5;caret-color:#F2EEE5;box-shadow:0 0 0 100px #17203A inset;transition:background-color 9999s}
+
 .lp a{color:inherit}
 .lp a.cta:hover{background:#2EE0D0}
 .lp a.cta-dark:hover{background:#1B2744}
@@ -59,7 +62,7 @@ img{max-width:100%}
 </div>
 </div>
 <form id="inscricao" action="https://formsubmit.co/contato@richardescaula.com.br" method="POST" style="flex: 1 1 360px; min-width: 0; background: #0B1226; color: #F2EEE5; border-radius: 16px; padding: 32px 28px; box-shadow: 0 24px 60px rgba(11,18,38,0.28); position: relative; display: flex; flex-direction: column; gap: 16px; border-top: 5px solid #12B5AA">
-<input type="hidden" name="_subject" value="Nova inscrição — Formação em Neuromodulação com tDCS"><input type="hidden" name="_template" value="table"><input type="hidden" name="_captcha" value="false"><input type="hidden" name="Turma" value="Janeiro de 2027 — 23·24 e 30·31/01, Auditório do Hospital Jayme da Fonte"><input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<input type="hidden" name="_subject" value="Nova inscrição — Formação em Neuromodulação com tDCS"><input type="hidden" name="_template" value="table"><input type="hidden" name="_captcha" value="false"><input type="hidden" name="_next" value="https://luizsarmentopereira.github.io/neuromodulacao/#obrigado"><input type="hidden" name="Turma" value="Janeiro de 2027 — 23·24 e 30·31/01, Auditório do Hospital Jayme da Fonte"><input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
 <div style="font-family: Fraunces, Georgia, serif; font-size: 32px; line-height: 1.1; font-weight: 600">Garanta sua vaga</div>
 <p style="margin: 0; font-size: 15px; line-height: 1.55; color: rgba(242,238,229,0.78)">Deixe seus dados e nossa equipe fala com você pelo WhatsApp com todas as informações da turma.</p>
 <label for="lp-nome" style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em">NOME</label>
@@ -254,6 +257,11 @@ img{max-width:100%}
   const btn = f.querySelector('button[type=submit]');
   const label = btn.textContent;
   const show = (t, erro) => { msg.textContent = t; msg.style.color = erro ? '#F4B183' : '#2EE0D0'; msg.style.display = 'block'; };
+  if (location.hash === '#obrigado') {
+    show('Inscrição enviada! Nossa equipe vai falar com você pelo WhatsApp em breve.');
+    f.scrollIntoView({ block: 'center' });
+  }
+  const envioTradicional = () => { btn.textContent = 'ENVIANDO…'; HTMLFormElement.prototype.submit.call(f); };
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (f.elements._honey.value) return;
@@ -262,20 +270,30 @@ img{max-width:100%}
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { show('Confira o e-mail informado.', true); return; }
     const dados = {};
     for (const el of f.elements) if (el.name && el.name !== '_honey') dados[el.name] = el.value.trim();
-    btn.disabled = true; btn.textContent = 'ENVIANDO…';
+    btn.disabled = true; btn.textContent = 'ENVIANDO…'; msg.style.display = 'none';
+    const ctrl = new AbortController();
+    const limite = setTimeout(() => ctrl.abort(), 15000);
+    let j = null;
     try {
       const r = await fetch('https://formsubmit.co/ajax/' + DESTINO, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(dados)
+        method: 'POST', signal: ctrl.signal, referrerPolicy: 'no-referrer-when-downgrade',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(dados)
       });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || 'falha');
+      j = await r.json().catch(() => null);
+    } catch (err) { j = null; }
+    clearTimeout(limite);
+    btn.disabled = false; btn.textContent = label;
+    if (j && String(j.success) === 'true') {
       f.reset();
       show('Inscrição enviada! Nossa equipe vai falar com você pelo WhatsApp em breve.');
-    } catch (err) {
-      show('Não foi possível enviar agora. Tente novamente em instantes ou escreva para ' + DESTINO + '.', true);
-    } finally {
-      btn.disabled = false; btn.textContent = label;
+      return;
     }
+    if (j && /activat/i.test(String(j.message || ''))) {
+      show('Formulário aguardando ativação: confirme o e-mail do FormSubmit enviado para ' + DESTINO + ' (veja também o spam) e tente de novo.', true);
+      return;
+    }
+    envioTradicional();
   });
 }
 </script>
